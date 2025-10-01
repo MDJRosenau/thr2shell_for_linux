@@ -1,0 +1,363 @@
+<HTML>
+<HEAD><TITLE>THR-II parameters and settings</TITLE></HEAD>
+<BODY>
+<H1>THR-II parameters and settings</H1>
+
+This document describes the settings of the THR-10-II that
+can be modified via USB or Bluetooth.<BR/><BR/>
+
+<B>I have to say that this worked with MY amplifier and
+may not work with other amplifiers (for example due to another
+firmware version). It is even possible that an amplifier is
+<U>DESTROYED</U> by accessing it the way it worked on my
+device!</B><BR/><BR/>
+
+A note about the data types:<BR/><BR/>
+
+(Some very simplified exaplaination for people that are not
+familiar with computer programming:<BR/>
+A "data type" describes which kind of values some data item
+- such as a setting - can have. Examples would be "integer
+numbers", "texts", "pointers" (this means: "references to
+other data items"), and so on...)<BR/><BR/>
+
+Four different data types have been observed:<BR/>
+<UL>
+<LI>Boolean<BR/>
+This means: A setting with such a data type can have the
+values "true" or "false" (which in most cases means:
+"On" or "off").</LI>
+<LI>Unsigned integer<BR/>
+(In this document: Just "Integer")<BR/>
+An integer number that is not negative; this means:<BR/>
+0, 1, 2, 3, ...<BR/>
+The supposed allowed range (e.g. 0...5) is also specified in
+this document.</LI>
+<LI>Floating-point<BR/>
+(In this document: Just "Float")<BR/>
+A number that typically has digits after the decimal point.<BR/>
+Note that from the programmer's perspective (unlike the
+mathematican's perspective), the (integer) value 12 and
+the (floating-point) value 12.0 are different values.<BR/>
+Unlike "unsigned integers", floating-point values can have
+negative values.</LI>
+<LI>"Percent"<BR/>
+This is not a separate data type, but in this document "Percent"
+means: A "Floating-point" value in the range from 0.0 to 1.0
+(inclusive): 0.0 means 0% and 1.0 means 100%.</LI>
+<LI>Symbol<BR/>
+The "current group setting" of a "group" (see below) has this
+data type:<BR/>
+Internally, a symbol is a number that represents the line number
+in some some table containing the list of all names (known by
+the THR-10-II).<BR/>
+Example: If line 123 of this table contains the name
+"TapeEcho", the value 123 means: "TapeEcho".<BR/>
+However, from the user's point of view, the value of such data
+items is not a number, but a name ("TapeEcho" in the example).
+</LI>
+</UL>
+
+Some settings seem to use different data types in the "bulk"
+dump of data and in events or commands. For some elements, the
+app sends an integer but the amplifier returns a floating point
+value representing an integer (e.g. 15.0 instead of 15). A
+program connecting to the amplifier should be aware of this and
+accept floating points sent by the amplifier when an integer
+is expected.<BR/><BR/>
+
+<!-- --------- -->
+<HR/>
+<H2>System settings</H2>
+
+System settings are settings that are typically not changed by
+the user - or they are changed only once. Special commands are
+used to access these settings.<BR/><BR/>
+
+System settings are accessed using an integer index (e.g. the
+integer 2 means: "Front LED").<BR/><BR/>
+
+<TABLE BORDER="1">
+<TR><TH>Index (decimal)</TH><TH>Type/Range</T><TH>Description</TH></TR>
+<TR><TD>0</TD><TD>Integer 0...4, read-only</TD><TD>The currently
+selected user memory (if any) or the last user memory that was
+selected</TD><TR>
+<TR><TD>1</TD><TD>Integer, 0 or 1, read-only</TD><TD>0 if a user
+memory is currently selected; 1 if not</TD><TR>
+<TR><TD>2</TD><TD>Integer 0...127</TD><TD>Front LED:<BR/>
+These are LEDs that simulate a filament in fake vacuum tubes
+in the amplifier (so it looks like a tube amp)<BR/>
+0 means: LED off<BR/>
+When reading, 1 means: LED is on</BR>
+When writing, 1...127 is the brightness</TD><TR>
+<TR><TD>3</TD><TD>?</TD><TD>Wireless mode? (*)</TD><TR>
+<TR><TD>4</TD><TD>?</TD><TD>Wireless channel? (*)</TD><TR>
+<TR><TD>6</TD><TD>?, read-only</TD><TD>Extended stereo? (*)</TD><TR>
+<TR><TD>7</TD><TD>Integer 1...3</TD><TD>Audio streaming
+equalizer type:<BR/>
+1 = Flat<BR/>
+2 = V shaped<BR/>
+3 = Low boost</TD><TR>
+<TR><TD>8</TD><TD>?</TD><TD>Volume to line-out? (*)</TD><TR>
+<TR><TD>9</TD><TD>Float, (-60.0)...(12.0)</TD><TD>USB volume
+(0.0 = 83%)</TD><TR>
+<TR><TD>11</TD><TD>?, read-only</TD><TD>GT10T connected? (*)</TD><TR>
+<TR><TD>12</TD><TD>?, read-only</TD><TD>Battery level? (*)</TD><TR>
+<TR><TD>13</TD><TD>Boolean</TD><TD>"Record Dry" mode<BR/>
+In other situations, this means that the signal sent to the
+computer is not passed through all (but only some) effects (e.g.
+not through delay/echo). Maybe it has the same meaning here.</TD><TR>
+<TR><TD>14</TD><TD>Boolean</TD><TD>Focused speaker mode<BR />
+False = Open, True = Focused</TD><TR>
+<TR><TD>15</TD><TD>?</TD><TD>Eco recharge mode? (*)</TD><TR>
+</TABLE>
+(*) = Suspicions from the PDF from the "THRII-direct-USB-pedalboard"
+project which uses a THR-30-II amplifier.
+
+<!-- --------- -->
+<HR/>
+<H2>Global settings</H2>
+
+Global settings are not stored in the user memories (they are
+global). Global settings are accessed using a symbol name rather
+than an integer index.<BR/><BR/>
+
+The following global settings have been observed:<BR/><BR/>
+
+<TABLE BORDER="1">
+<TR><TH>Symbol</TH><TH>Type/Range</T><TH>Description</TH></TR>
+<TR><TD>GuitarVolume</TD><TD ROWSPAN="2">Percent</TD><TD>The
+guitar volume</TD></TR>
+<TR><TD>AudioVolume</TD><TD>The
+line-in ("aux") audio volume</TD><TR>
+<TR><TD>GuitProcInputGain</TD><TD ROWSPAN="2">Float, 1.0</TD>
+<TD ROWSPAN="2">These seem always to have the value 1.0</TD></TR>
+<TR><TD>GuitProcOutputGain</TD></TR>
+</TABLE>
+ 
+<!-- --------- -->
+<HR/>
+<H2>Settings in groups</H2>
+
+The settings that can be stored in user memories are stored in
+groups. Most groups are sub-groups (nested groups) of the
+group "GuitarProc". However, for accesing the settings is does
+not matter if a group is a sub-group of another group or not.
+<BR/><BR/>
+
+Groups are accessed using a symbol name.<BR/><BR/>
+
+Groups can have multiple parameters (Boolean, integer or
+floating-point). These parameters are accessed by the symbol
+name of the group and the symbol name of the parameter. Example:
+The parameter "Treble" in the group "Amp" is accessed using the
+two symbol names "Amp" and "Treble".<BR/><BR/>
+
+Groups can have one "current group setting" that describes how
+this group works. Example: The group "FX3" (which is responsible
+for the echo) has a "current group setting" that can have the
+value "TapeEcho" or "L6DigitalDelay". These values are also
+symbol names. Some groups do not have this setting (when reading
+the setting, the group name is returned).<BR/><BR/>
+
+Note that changing the "current group setting" of a group seems
+to set the values of most parameters of the group to their
+default values!!
+
+<H3>Group GuitarProc</H3>
+This group and its sub-group contains nearly all settings.<BR/><BR/>
+
+The "current group setting" seems always to be "Y2GuitarFlow".<BR/><BR/>
+
+Paramters of this group:<BR/>
+<TABLE BORDER="1">
+<TR><TH>Parameter</TH><TH>Data type</TH><TH>Comments</TH></TR>
+<TR><TD>FX1Mix</TD><TD>Percent</TD><TD>Mix setting
+of the compressor</TD></TR>
+<TR><TD>FX1Enable</TD><TD>Boolean</TD><TD>True
+enables the compressor.</TD></TR>
+<TR><TD>FX1MixType</TD><TD>Integer, 0</TD><TD>Seems always to be 0.</TD></TR>
+<TR><TD>FX2Mix</TD><TD>Percent</TD><TD>Mix setting
+of the effect.</TD></TR>
+<TR><TD>FX2Enable</TD><TD>Boolean</TD><TD>True
+enables the effect selected in the FX2 group.</TD></TR>
+<TR><TD>FX2MixType</TD><TD>Integer, 1</TD><TD>Seems always to be 1.</TD></TR>
+<TR><TD>FX3Mix</TD><TD>Percent</TD><TD>Mix setting
+of the echo or delay</TD></TR>
+<TR><TD>FX3Enable</TD><TD>Boolean</TD><TD>True
+enables the echo or delay.</TD></TR>
+<TR><TD>FX3MixType</TD><TD>Integer, 0</TD><TD>Seems always to be 0.</TD></TR>
+<TR><TD>FX4Mix</TD><TD>Float, 0.0</TD><TD>Seems always to be 0.0.<BR/>
+Note: This parameter is not equal to "FX4WetSend"</TD></TR>
+<TR><TD>FX4Enable</TD><TD ROWSPAN="4">Boolean</TD><TD>True
+enables the hall or reverb.</TD></TR>
+<TR><TD>AmpEnable</TD><TD>Seems always to be true.</TD></TR>
+<TR><TD>GateEnable</TD><TD>True to enable the noise gate</TD></TR>
+<TR><TD>SpkSimEnable</TD><TD>Seems always to be true.</TD></TR>
+<TR><TD>FX4MixType</TD><TD>Integer, 0</TD><TD>Seems always to be 0.</TD></TR>
+<TR><TD>SpkSimType</TD><TD>Integer, 0...16</TD><TD>Speaker type
+simulated:<BR/>
+&bull; 0 = British 4x12"<BR/>
+&bull; 1 = American 4x12"<BR/>
+&bull; 2 = Brown 4x12"<BR/>
+&bull; 3 = Vintage 4x12"<BR/>
+&bull; 4 = Fuel 4x12"<BR/>
+&bull; 5 = Juicy 4x12"<BR/>
+&bull; 6 = Mods 4x12"<BR/>
+&bull; 7 = American 2x12"<BR/>
+&bull; 8 = British 2x12"<BR/>
+&bull; 9 = British blues 2x12"<BR/>
+&bull; 10 = Boutique 2x12"<BR/>
+&bull; 11 = Yamaha 2x12"<BR/>
+&bull; 12 = California 12"<BR/>
+&bull; 13 = American 12"<BR/>
+&bull; 14 = American 4x10"<BR/>
+&bull; 15 = Boutique 12"<BR/>
+&bull; 16 = No simulation</TD></TR>
+<TR><TD>Decay</TD><TD ROWSPAN="3">Percent
+</TD><TD>"Decay" value of the noise gate</TD></TR>
+<TR><TD>Thresh</TD><TD>"Threshold" value of the noise gate</TD></TR>
+<TR><TD>FX4WetSend</TD><TD>Mix setting of the hall or reverb</TD></TR>
+</TABLE>
+
+<H3>Group FX1</H3>
+This group contains the compressor settings.<BR/><BR/>
+
+The "current group setting" seems always to be "RedComp".<BR/><BR/>
+
+Paramters of this group:<BR/>
+
+<TABLE BORDER="1">
+<TR><TH>Parameter</TH><TH>Data type</TH></TR>
+<TR><TD>Sustain</TD><TD ROWSPAN="2">Percent</TD></TR>
+<TR><TD>Level</TD></TR>
+</TABLE>
+
+<H3>Group Amp</H3>
+This group contains general amplifier settings.<BR/><BR/>
+The "current group setting" specifies the type of amplifier
+to be emulated. Valid "current group settings" (symbol names)
+are listed in this table:<BR/><BR/>
+
+<TABLE BORDER="1">
+<TR><TH/><TH>Classic</TH><TH>Boutique</TH><TH>Modern</TH><TR/>
+<TR><TH>Clean</TH><TD>THR10C_Deluxe</TD>
+<TD>THR10C_BJunior2</TD><TD>THR30_Carmen</TD><TR/>
+<TR><TH>Crunch</TH><TD>THR10C_DC30</TD>
+<TD>THR10C_Mini</TD><TD>THR30_SR101</TD><TR/>
+<TR><TH>Lead</TH><TD>THR10_Lead</TD>
+<TD>THR30_Blondie</TD><TD>THR10_Brit</TD><TR/>
+<TR><TH>Hi-Gain</TH><TD>THR10_Modern</TD>
+<TD>THR30_FLead</TD><TD>THR10X_Brown2</TD><TR/>
+<TR><TH>Special</TH><TD>THR10X_Brown1</TD>
+<TD>THR10X_South</TD><TD>THR30_Stealth</TD><TR/>
+<TR><TH>Bass</TH><TD>THR10_Bass_Eden_Marcus</TD>
+<TD>THR10_Bass_Mesa</TD><TD>THR30_JKBass2</TD><TR/>
+<TR><TH>Acoustic</TH><TD>THR10_Aco_Condenser1</TD>
+<TD>THR10_Aco_Tube1</TD><TD>THR10_Aco_Dynamic1</TD><TR/>
+<TR><TH>Flat</TH><TD>THR10_Flat</TD>
+<TD>THR10_Flat_B</TD><TD>THR10_Flat_V</TD><TR/>
+</TABLE>
+
+<BR/>Paramters of the group "Amp":<BR/>
+
+<TABLE BORDER="1">
+<TR><TH>Parameter</TH><TH>Data type</TH></TR>
+<TR><TD>Bass</TD><TD ROWSPAN="5">Percent</TD></TR>
+<TR><TD>Mid</TD></TR>
+<TR><TD>Treble</TD></TR>
+<TR><TD>Drive</TD></TR>
+<TR><TD>Master</TD></TR>
+</TABLE>
+
+<H3>Group SpkSimSubR</H3>
+This group seems to be a dummy on THR-10-II:<BR/><BR/>
+It does not have any parameters nor a "current group setting".
+
+<H3>Group FX2</H3>
+This group controls the effect used.<BR/><BR/>
+The "current group setting" selects the type of effect and
+can have one of the following values:<BR/>
+"StereoSquareChorus", "BiasTremolo", "L6Flanger", "Phaser"<BR/><BR/>
+
+The group has the following parameters; the parameters are only
+available (present) if a certain effect is selected (using the
+"current group setting"):<BR/>
+<TABLE BORDER="1">
+<TR><TH>Parameter</TH><TH>Data type</TH><TH>Available when one of these
+"current group settings" is active</TH></TR>
+<TR><TD>Freq</TD><TD ROWSPAN="5">Percent</TD><TD>"StereoSquareChorus"
+and "Flanger"</TD></TR>
+<TR><TD>Depth</TD><TD>All but "Phaser"</TD></TR>
+<TR><TD>Pre</TD><TD>"StereoSquareChorus"</TD></TR>
+<TR><TD>Feedback</TD><TD>"StereoSquareChorus" and "Phaser"</TD></TR>
+<TR><TD>Speed</TD><TD>"BiasTremolo" and "Tremolo"</TD></TR>
+<TR><TD>SyncSelect</TD><TD>Integer</TD><TD>Seems always to be 0.</TD></TR>
+</TABLE>
+
+<H3>Group FX3</H3>
+This group contains the settings for the echo.<BR/><BR/>
+The "current group setting" controls the type of echo and can be
+"L6DigitalDelay" or "TapeEcho".<BR/><BR/>
+
+The group has the following parameters:<BR/>
+<TABLE BORDER="1">
+<TR><TH>Parameter</TH><TH>Data type</TH></TH><TH>Comment</TH></TR>
+<TR><TD>Time</TD><TD ROWSPAN="4">Percent</TD><TD ROWSPAN="4"/></TR>
+<TR><TD>Feedback</TD></TR>
+<TR><TD>Bass</TD></TR>
+<TR><TD>Treble</TD></TR>
+<TR><TD>SyncSelect</TD><TD>Integer</TD><TD>Seems always to be 0.</TD></TR>
+</TABLE>
+
+<H3>Group FX4</H3>
+This group contains the settings for the hall or reverb.<BR/><BR/>
+The "current group setting" controls the type of hall/reverb and can
+be one of the following:<BR/>
+"ReallyLargeHall", "LargePlate1", "SmallRoom1", "StandardSpring"
+<BR/><BR/>
+
+The group has the following parameters:<BR/>
+<TABLE BORDER="1">
+<TR><TH>Parameter</TH><TH>Data type</TH><TH>Comments</TH></TR>
+<TR><TD>Decay</TD><TD ROWSPAN="4">Percent</TD>
+<TD ROWSPAN="2">Not accessible if "StandardSpring" is
+selected.</TD></TR>
+<TR><TD>PreDelay</TD></TR>
+<TR><TD>Time</TD><TD>Only accessible if "StandardSpring" is
+selected.</TD></TR>
+<TR><TD>Tone</TD><TD/></TR>
+</TABLE>
+
+<!-- ---------- -->
+<HR/>
+Grops that are not nested groups of GuitarProc:<BR/>
+
+<H3>Group Tuner</H3>
+
+This group has no "current group setting" (you may also
+say: It is always "Tuner").<BR/><BR/>
+
+Paramters of this group:<BR/>
+
+<TABLE BORDER="1">
+<TR><TH>Parameter</TH><TH>Data type</TH><TH>Comments</TH></TR>
+<TR><TD>Reference</TD><TD>Float ~440.0</TD><TD>The reference
+frequency (the frequency of the tone A). This value cannot be
+modified by the official app - however, I managed to change
+this value.</TD></TR>
+<TR><TD>Period</TD><TD>Float, unknown</TD><TD>Seems always
+to have the same value.</TD></TR>
+<TR><TD>Enable</TD><TD>Integer 0/1, read-only</TD><TD>
+0 if the tuner is not active; 1 if it is active</TD></TR>
+</TABLE>
+
+<H3>Groups DEQ_L_GT, DEQ_R_GT, DEQ_L, DEQ_R</H3>
+These groups have no parameters and the "current group setting"
+seems always to be "Dynamic_EQ".
+
+<H3>Groups GuitarEQL, AudioEQL, GuitarEQR, AudioEQR</H3>
+These groups have no parameters and the "current group setting"
+seems always to be "7BandSpkEq".
+
+</TABLE>

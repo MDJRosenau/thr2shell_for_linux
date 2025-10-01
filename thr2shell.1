@@ -1,0 +1,248 @@
+.TH THR2SHELL 1 "March 24, 2024"
+
+.SH NAME
+thr2shell \- command-line based shell for accessing THR-II amplifiers
+
+.SH WARNING
+
+This tool has been written based on observations and experiments
+done by another developer. The other developer warns that his
+observations may be wrong and that sending the commands he
+observed
+.B "MAY DESTROY THE THR-II"
+or even the
+.B "COMPUTER"
+connected to the THR-II.
+
+Because this program assumes that the observations of the other
+developer are correct, it is possible that this tool damages the
+THR-II or the computer!
+
+You are using this program on your own risk!
+
+.SH SYNOPSIS
+.B thr2shell /dev/midi\c
+.I n
+[
+.B \-d
+] [
+.B \-\-
+.I command line
+]
+
+.SH DESCRIPTION
+.B thr2shell
+is a shell-like utility for reading and modifying the settings of
+a THR-II guitar amplifier (built by Yamaha) that is connected via
+USB or Bluetooth.
+
+The argument
+.B /dev/midi\c
+.I n
+specifies the MIDI port representing the connection to the THR-II.
+
+The option
+.B \-d
+means: Only check if the MIDI manufacturer ID is correct but
+ignore the device type code.
+
+When "\fB\-\-\fR" is specified, the remaining command line
+arguments specify a command line of a program to be executed.
+The command line is started directly (this means: without using
+.BR /bin/sh ).
+The output of the program is passed to the input of
+.B thr2shell
+and the output of
+.B thr2shell
+is passed to the input of the program.
+
+.SH COMMAND LINE SYNTAX
+
+In the
+.B thr2shell
+shell, commands have the following syntax:
+
+.IP \fIcommand
+Execute some command (see below).
+
+.IP "\fIcommand\fB > \fIfile"
+Execute some command and write the result to some file.
+
+.IP "\fIcommand\fB >> \fIfile"
+Execute some command and append the result to some file.
+
+.IP "\fIcommand\fB | \fIcommand line"
+Start some program specified by the
+.I command line
+using
+.B /bin/sh -c
+and execute some command. Pass the output of the command
+executed to the program that has been started.
+
+.IP "\fB| \fIcommand line"
+Execute the program specified by the
+.I command line.
+Read the commands from the command's standard output.
+Pass all output of
+.B thr2shell
+to the standard input of the program started.
+
+.SH DATA REPRESENTATION
+
+Boolean values are represented by the words
+.B true
+and
+.BR false .
+
+Integer values are represented by a hash (\c
+.BR # )
+followed by a decimal number.
+
+Floating-point values start with a a digit
+.RB ( 0 \- 9 )
+or a minus sign
+.RB ( \- ).
+The period
+.RB ( . )
+is used as decimal point.
+
+.SH COMMANDS
+
+.IP "\fB#\fIignored"
+Do nothing. Useful for comments in scripts.
+
+.IP "\fB?"
+Shows the list of supported commands.
+
+.IP "\fBabout"
+Shows the program version.
+
+.IP "\fBcursave\fR [\fIbutton\fR]"
+Prints the current settings (see "cursettings" below) in
+form of commands accepted by this program. This means: The
+output of this command can be passed to this program to
+restore the settings. Settings that are never stored in
+the user memory are not printed.
+
+.IP "\fBcursetbin\fR [\fIbutton\fR]"
+Writes the current settings (see "cursettings" below) in
+binary form. Note that this only makes sense when the
+command is followed by "> file". The binary data does
+not contain information about settings that are never
+stored in user memories.
+
+.IP "\fBcursettings\fR [\fIbutton\fR]"
+Prints the current settings that can be stored in one of the
+user memories. If a button (1-5) is specified, the settings
+stored in the corresponding user memory is printed. Otherwise
+the currently active settings are printed. Settings that are
+never stored in a user memory (such as the main volume) are
+not printed.
+
+.IP "\fBecho \fItext"
+Prints some text. If no destination is specified (this means: if
+the command is not followed by ">" or "|") the text is printed
+to the "real" standard output.
+
+This allows a program controlling
+.B thr2shell
+(e.g. a program started with the "\fB\-\-\fR" command line
+argument) to print out something that can be read by the user.
+
+Followed by ">>" this command makes sense for appending some
+text to a text file.
+
+.IP "\fBeventoff"
+Stops printing incoming events (after "eventon").
+
+.IP "\fBeventon"
+Starts printing incoming events. If events are already being
+printed, the destination is changed (for example if the command
+is followed by ">" or "|").
+
+.IP "\fBexit"
+Exits the program.
+
+.IP "\fBfwver"
+Shows the amplifier's firmware version.
+
+.IP "\fBgetglobal \fIsetting"
+Prints the current value of a global setting. See "setglobal"
+below.
+
+.IP "\fBgetgroup \fIgroup"
+Prints the "current group setting" of a group. See "setgroup"
+below.
+
+.IP "\fBgetparam \fIgroup parameter"
+Prints the current setting of a parameter in a group. See
+"setparam" below.
+
+.IP "\fBgetsystem \fIsetting"
+Prints the current value of a system setting. See "setsystem"
+below.
+
+.IP "\fBhelp"
+Shows the list of supported commands.
+
+.IP "\fBquit"
+Exits the program.
+
+.IP "\fBselectmem \fIbutton"
+Selects one of the user memories (1-5).
+
+.IP "\fBsetglobal \fIsetting value"
+Changes the value of a global setting. Global settings are
+typically settings not stored in a user memory. They are
+referenced by a symbol name. "setting" is the symbol name
+describing the global setting (such as "GuitarVolume" for
+the main volume). "value" is the new value.
+
+Note: Names of groups and settings are case-sensitive!
+
+The document "THR-II-Parameters.html" lists known global settings.
+
+.IP "\fBsetgroup \fIgroup setting"
+Selects the "current group setting" (e.g. the amplifier type).
+The "group" is the symbol name describing the group whose
+setting shall be changed (e.g. "Amp" to change the amplifier)
+and "setting" is the symbol name of the new setting (e.g.
+"THR30_SR101" to select the "modern Crunch" amplifier).
+
+The document "THR-II-Parameters.html" lists known groups and
+their possible "current group settings".
+
+.IP "\fBsetparam \fIgroup parameter value"
+Sets the value for some parameter in a "group". The "group"
+is the symbol name describing the "group" containing the
+parameter (for example "Amp"). The amplifier does not
+distinguish between groups that are nested in other groups
+and groups that are not nested. "parameter" is the symbol
+name of the parameter. "value" is the new value of the
+parameter.
+
+The document "THR-II-Parameters.html" lists known groups and
+their parameters.
+
+.IP "\fBsetsystem \fIsetting value"
+Changes the value of a system setting. System settings are
+typically settings not stored in a user memory. They are
+referenced by an integer value rather than a symbol name.
+"setting" is the integer describing the global setting (such
+as 9 for the USB volume). "value" is the new value.
+
+The document "THR-II-Parameters.html" lists known system settings.
+
+.IP "\fBsymbindump"
+Dumps the symbol table in binary form. This makes only sense
+when followed by "> file".
+
+.IP "\fBsymlist"
+Lists all symbols in the symbol table in a readable way.
+
+.IP "\fBtapbutton \fImilliseconds"
+Sends the "tap button pressed" command.
+
+.SH AUTHOR
+Martin Rosenau
+

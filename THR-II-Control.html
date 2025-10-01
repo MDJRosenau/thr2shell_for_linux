@@ -1,0 +1,1315 @@
+<HTML>
+<HEAD><TITLE>THR-II control messages</TITLE></HEAD>
+<BODY>
+<H1>THR-10-II control messages</H1>
+
+<H2>Table of content</H2>
+<A HREF="#Background">Background</A><BR/>
+Transport<BR/>
+&nbsp;&nbsp;&nbsp;<A HREF="#LayerI">Layer-I</A><BR/>
+&nbsp;&nbsp;&nbsp;<A HREF="#Startup1">Start-up, part 1</A><BR/>
+&nbsp;&nbsp;&nbsp;<A HREF="#Transport">Transport protocol</A><BR/>
+&nbsp;&nbsp;&nbsp;<A HREF="#TransportExample">Transport
+protocol example packet</A><BR/>
+<A HREF="#Startup2">Start-up, part 2</A><BR/>
+<A HREF="#SymbolTable">The symbol table</A><BR/>
+<A HREF="#SettingTypes">Types of settings</A><BR/>
+Commands<BR/>
+&nbsp;&nbsp;&nbsp;Reading and restoring the current settings<BR/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<A HREF="#DumpingSettings">Reading
+the current settings</A><BR/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<A HREF="#RestoringSettings">Restoring
+the current settings</A><BR/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<A HREF="#SelectMemory">Select
+a user memory</A><BR/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<A HREF="#SettingsFormat">Form
+of the current settings</A><BR/>
+&nbsp;&nbsp;&nbsp;Accessing single settings<BR/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<A HREF="#QueryCurrentGroup">Reading
+the "current group setting"</A><BR/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<A HREF="#SetCurrentGroup">Setting
+the "current group setting"</A><BR/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<A HREF="#QueryParameter">Reading
+a parameter</A><BR/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<A HREF="#SetParameter">Setting
+a parameter</A><BR/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<A HREF="#QuerySystem">Reading
+a system setting</A><BR/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<A HREF="#SetSystem">Setting
+a system setting</A><BR/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<A HREF="#CheckChanged">Checking
+if the settings have changed</A><BR/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<A HREF="#TapButton">Sending the
+"tap" button time</A><BR/>
+Events<BR/>
+&nbsp;&nbsp;&nbsp;<A HREF="#ParamChangeEvt">Parameter change</A><BR/>
+&nbsp;&nbsp;&nbsp;<A HREF="#CurrentGroupEvt">"Current group setting"
+change</A><BR/>
+&nbsp;&nbsp;&nbsp;<A HREF="#MemorySetEvt">User memory change</A><BR/>
+
+<!-- -------------- -->
+<HR/>
+<A name="Background" />
+<H2>Background</H2>
+Some time ago, I bought a Yamaha THR-10-II guitar amplifier.
+<BR/><BR/>
+
+It is a good device, however, for me as a Linux user, it has one
+important disadvantage: Some settings can only be done via USB
+or Bluetooth with a Windows program or a smart phone app.
+<BR/><BR/>
+
+I did not like the sound of the factory settings and changing
+these settings neither worked with Linux (there is no Linux app)
+nor with the smart phone I used back then (OS too old) nor with
+my old Windows computer (OS too old). When Yamaha will stop
+supporting this product someday in the future and smart phones
+will have new OS versions, I suspect that the app will no longer
+work on the new smart phones and computers, so the full potential
+of the (then old) amplifier cannot be used any more.
+<BR/><BR/>
+
+For this reason, I tried to find out how the app controls the
+amplifier and to document this, so writing a Linux program
+controlling the amplifier (the same way the app does) is
+possible.
+<BR/><BR/>
+
+Unfortunately, I did not have much success; however, the
+maintainer of the "THRII-direct-USB-pedalboard" project (which
+controls the THR-xx-II amplifier using a special hardware)
+has sniffed the MIDI data between his PC and the amplifier
+and could provide some very good description.
+<BR/><BR/>
+
+This document is manly based on his PDF file, however, it
+contains additional information I have found out myself (by
+sniffing the MIDI data sent between my new smart phone and
+the amplifier) and it is missing a lot of information that
+I did not need by myself.
+<BR/><BR/>
+
+It is important that my document is based on the assumption
+that the information found out by the maintainer of the
+"THRII-direct-USB-pedalboard" project is correct; however,
+the maintainer of that project <B><U>WARNS</U> that the
+information that he found out may be totally wrong and that
+sending messages described in his document may even destroy
+the amplifier or even the computer sending the messages</B>.
+Because this document is based on his document, this
+warning applies to the information in this document, too!
+
+<!-- -------------- -->
+<HR/>
+<H2>Transport</H2>
+<A name="LayerI" />
+<H3>Layer-I</H3>
+Standard MIDI-over-BLE and MIDI-over-USB seems to be used
+as lowest-layer transport. Linux supports MIDI-over-USB; if
+a corresponding USB device is plugged in, the device can
+be accessed using <CODE>/dev/midi<I>X</I></CODE>.
+<BR/><BR/>
+
+MIDI is a protocol that sends messages over a byte-oriented
+line. So <CODE>/dev/midi<I>X</I></CODE> is a byte-oriented
+device (just like a UART).<BR/><BR/>
+
+The following messages are used:<BR/><BR/>
+<B><CODE>0xFE</CODE></B><BR/>
+This message of one byte length is the "active sensing"
+message. It is a dummy message that is sent whenever there
+are no other messages for more than 300ms because a MIDI
+device can go to sleep if the MIDI connection is idle for
+more than 300ms. The amplifier sends these messages but
+it seems not to require these messages to be sent by the
+app.<BR/><BR/>
+
+<B><CODE>0xF0</B> <I>mm data ... </I><B>0xF7</CODE></B><BR/>
+This is a "system exclusive" control message. The data
+send by such messages may only contain 7-bit data bytes
+(this means: bytes in the range from 0x00 to 0x7F).
+Values of "mm" in the range from 0x01 to 0x7C specify
+manufacturer-specific messages ("mm" is the manufacturer
+code - e.g. 0x43 is Yamaha) and a value of 0x7E specifies
+standardized non-realtime messages. (A value of 0x7D
+specifies experimental messages and a value of 0x7F
+specifies standardized realtime messages.)<BR/><BR/>
+
+<B><CODE>0xF0 0x00</B> <I>m1 m2 data ...
+</I><B>0xF7</CODE></B><BR/>
+This is a "system exclusive control message with a
+two-byte manufacturer code. A value of "m1 m2" = 0x01 0x0C
+specifies Line-6 which now belongs to Yamaha; the THR-II
+uses this code (0x01 0x0C) for most "system exclusive"
+messages.<BR/><BR/>
+
+<B><CODE>0xF0 0x7E 0x7F 0x06 0x01 0xF7</CODE></B><BR/>
+This is the standardized message for querying the device
+type. The third byte (0x7F) is the device ID of the
+device to be asked; a value of 0x7F means: The only
+device connected.<BR/><BR/>
+
+<B><CODE>0xF0 0x7E 0x7F 0x06 0x02 0x00 mm...mm
+t1 t2 s1 s2 vv vv vv vv 0xF7</CODE></B><BR/>
+This is the response to the query device type message
+above. "mm...mm" can be one byte in the range from 0x01
+to 0x7D or it can be 0x00 followed by a two-byte
+manufacturer code. In the case of the THR-II amplifiers,
+it is 0x00 0x01 0x0C. "t1 t2" is the device type. In the
+case of THR-II amplifiers, t2 is 0x00 and t1 can be 0x22
+or 0x24 (maybe 0x23 is also possible). "s1 s2" is some
+kind of sub-device-type; s2 is 0x00 and s1 seems to be
+in the range from 0x00 to 0x04 for current THR-II
+amplifiers. "vv" is the firmware version.<BR/><BR/>
+
+<U>Some note about Linux</U><BR/>
+Under Linux, a connection to <CODE>/dev/midi<I>X</I></CODE>
+may hang on the first <CODE>read()</CODE>.<BR/>
+The reason seems to be that the MIDI driver starts
+receiving data when <CODE>read()</CODE> (or
+<CODE>poll()</CODE>) is called the first time. Data sent
+by the device before the program calls <CODE>read()</CODE>
+is lost.<BR/>
+For this reason, a dummy <CODE>poll()</CODE> should be
+called before sending the first command to the amplifier
+because the amplifier could send the response before the
+<CODE>read()</CODE> following the <CODE>write()</CODE>
+is called.<BR/>
+Maybe some kernel versions will even discard all data
+unless a <CODE>read()</CODE> system call is active; in
+this case sending the request using <CODE>write()</CODE>
+must be done while the <CODE>read()</CODE> waiting for
+the response is already active (blocking) in another thread!
+
+<!-- -------------- -->
+<HR/>
+<A name="Startup1" />
+<H3>Start-up, part 1</H3>
+On start-up the app first sends the following message:
+<BR/>
+&nbsp;&nbsp;<CODE>0xF0 0x43 0x7D 0x10
+0x51 0x5B 0xF7</CODE><BR /><BR />
+The amplifier responds with the following or a similar
+message:<BR />
+&nbsp;&nbsp;<CODE>0xF0 0x43 0x7D 0x10
+0x50 0x50 0xF7</CODE><BR /><BR />
+However, these messages <U>seem</U> to be related to the
+THR-I series of amplifiers and not to be used by the
+THR-II amplifiers.<BR/><BR/>
+
+Then the app queries the device type (see above):<BR/>
+&nbsp;&nbsp;<CODE>0xF0 0x7E 0x7F 0x06 0x01 0xF7</CODE>
+<BR/><BR/>
+The amplifier first sends the response message (see
+above) and then it sends a second message:<BR/>
+&nbsp;&nbsp;<CODE>0xF0 0x00 0x01 0x0C t1 0x00 0x7E
+0x7F 0x06 0x02 str1 0x00 str2 0x00 0xF7</CODE><BR/>
+("t1" is the "t1" value from the response message and
+str1 and str2 are ASCII strings describing the device
+or firmware.)<BR/><BR/>
+
+All messages following that message are using the
+transport protocol described below unless a firmware
+update is made (which is using different messages).
+
+<!-- -------------- -->
+<HR/>
+<A name="Transport" />
+<H3>Transport protocol</H3>
+THR-II amplifiers use "system execlusive" messages of
+the following form to transfer the actual data (in a
+firmware update, other messages are used):<BR />
+
+&nbsp;&nbsp;<CODE>0xF0 0x00 0x01 0x0C t1 s1
+0x4D pp ct fm hh ll data 0xF7</CODE><BR/><BR/>
+
+"t1" and "s1" are the bytes taken from the response to
+the "query device type" message.<BR/><BR/>
+
+"pp" seems to work like a port number in UDP; only 0
+and 1 have been observed. However, some messages
+observed with the app (it asks for the firmware version
+on both "pp"s) only make sense if pp=0 and pp=1 run on
+different CPUs that might run different firmware
+versions (at least on some devices).<BR/><BR/>
+
+"ct" is a counter value. Both the app and the
+amplifier have two independent "ct" counters: One
+for pp=0 and one for pp=1. The initial values of
+the counters in the amplifier are undefined; the
+amplifier increments the value of the counter in
+every "system exclusive" message. The app starts
+with a value of ct=0 for both "pp"s (the first
+message with a certain "pp" has "ct" set to 0).
+It only increments the counter if "fm" is 0.
+<BR/><BR/>
+
+If a message has more than 256 (unencoded) data
+bytes, the message is split into fragments (like
+it is done for long IPv4 packets). "fm"=0 means:
+The message contains the first 256 bytes (or it
+the message is shorter than 257 bytes); "fm"=1
+means: It contains the next 256 bytes and so on.
+<BR/><BR/>
+
+"hh" and "ll" are the number of unencoded data
+bytes in this (part of the) message: The number
+of (valid) data bytes is: 16*hh+ll+1. Both bytes
+have a value in the range 0...15.<BR/><BR/>
+
+"data": The actual data is encoded because
+"system exclusive" messages allow only byte values
+in the range 0...127. Encoding is done the
+following way:<BR/>
+<UL>
+<LI>The data is padded to a multiple of 7 bytes
+using NUL bytes (if it is not already a multiple
+of 7 bytes).<BR/>For a 256 byte (partial) message
+(this is the maximum length), it is padded to
+259 bytes.</LI>
+<LI>7 unencoded data bytes are sent as
+8 encoded bytes:</LI>
+<LI>The first of the 8 bytes contains the high
+bits of all bytes: Bit 6 is the high bit of the
+first (of 7) bytes, bit 5 is the high bit of
+the second byte ... bit 0 is the high bit of
+the last byte.</LI>
+<LI>Then the 7 bytes are sent; the high bit of
+each byte is set to 0.</LI>
+</UL><BR/>
+
+Within the data, multi-byte values are typically
+sent "little-endian", so 0x12345678 is sent
+as 0x78 0x56 0x34 0x12. Floating-point values are
+sent as 32-bit (binary single-precision) IEEE
+754 floating point (bytes are also stored
+"little-endian"). Integer values are <I>often</I>
+sent as floating-point numbers (so the value 10
+is sent as 0x00 0x00 0x20 0x41, which is the
+32-bit IEEE 754 representation of 10.0).<BR/><BR/>
+
+The amplifier always seems to sent packets the
+following way:<BR/>
+<UL>
+<LI>The first four bytes are the type of packet;
+a value of 1 (0x01 0x00 0x00 0x00) is a response
+to a command sent by the app. Other values are
+not caused by the app but by events on the
+amplifier itself (e.g. a setting has been changed
+using a potentiometer).</LI>
+<LI>The next four bytes are the length of the
+data. This is the number of data bytes not
+including the type and the length word.</LI>
+<LI>Then the actual data follows.</LI>
+<LI>If a packet is longer than 256 data bytes
+and therefore split into multiple fragments,
+only the first fragment ("fm"=0) contains the
+type and length words.</LI>
+</UL><BR/>
+
+Commands sent by the app to the amplifier may
+have two different forms:<BR/>
+<UL>
+<LI>Some commands are sent in one packet.
+They have the same form as the packets sent
+by the amplifier; however, the first four
+bytes are not the packet type but the command.
+</LI>
+<LI>Other commands are send in two (or more)
+packets. The first packet contains the command
+and the length words. (This packet itself is 8
+data bytes long and the length word contains
+the number of data bytes in the following
+packet(s)). The actual data is sent in the
+following packet(s) (it is not a fragment of
+the same packet but a new packet with "fm"=0);
+the following packet does not contain a
+header (type/command/length word) any more
+but just data.</LI>
+<LI>It depends on the command if the one-packet
+or the two-packets form is used. The command
+for sending a complete set of parameters to
+the amplifier is not described in this document
+(this command is longer than 256 bytes)
+and the commands described in this document
+neither use more than two packets nor
+fragmentation ("fm" is always 0).</LI>
+<LI>It seems to be possible to send 2-packet
+commands in one single packet and vice versa -
+but this is not sure.</LI>
+</UL>
+
+<!-- -------------- -->
+<A name="TransportExample" />
+<H3>Example transport protocol packet</H3>
+Example "system exclusive" message sent by the amplifier:<BR />
+<CODE>0xF0 0x00 0x01 0x0C 0x24 0x00 0x4D 0x00 0x1F 0x00 0x01 0x07
+0x00 0x04 0x00 0x00 0x00 0x10 0x00 0x00 0x00 0x00 0x0C 0x01 0x00
+0x00 0x54 0x00 0x01 0x00 0x00 0x04 0x00 0x00 0x00 0x36 0x40 0x35
+0x35 0x3F 0x00 0x00 0x00 0x00 0xF7</CODE><BR/><BR/>
+
+Meaning of the bytes in the example message:<BR/>
+<TABLE>
+<TR><TH>Bytes in the MIDI message&nbsp;&nbsp;</TH>
+<TH ALIGN="LEFT">Meaning</TH></TR>
+<TR><TD><CODE>0xF0</CODE></TD><TD>Start of the "system
+exclusive" message</TD></TR>
+<TR><TD><CODE>0x00 0x01 0x0C</CODE></TD><TD>Manufacturer
+specific message: Line-6 (Yamaha)</TD></TR>
+<TR><TD><CODE>0x24 0x00</CODE></TD><TD>Device: THR-10-II
+(THR-II can have any 0x2<I>x</I> 0x0<I>x</I> value)</TD></TR>
+<TR><TD><CODE>0x4D</CODE></TD><TD>Transport protocol</TD></TR>
+<TR><TD><CODE>0x00</CODE></TD><TD>"pp"=0</TD></TR>
+<TR><TD><CODE>0x1F</CODE></TD><TD>Counter for "pp"=0</TD></TR>
+<TR><TD><CODE>0x00</CODE></TD><TD>This is the first/only
+fragment of this packet</TD></TR>
+<TR><TD><CODE>0x01 0x07</CODE></TD><TD>This packet
+contains (0x01*16 + 0x7 + 1) = 24 (unencoded) data bytes</TD></TR>
+<TR><TD><CODE>0x00 0x04 ... 0x00</CODE></TD><TD>
+encoded data - see below</TD></TR>
+<TR><TD><CODE>0xF7</CODE></TD><TD>End of the
+"system exclusive" MIDI message</TD></TR>
+</TABLE><BR/>
+
+Decoding the data bytes:<BR/>
+<TABLE>
+<TR><TH ALIGN="LEFT">Bytes in the MIDI message</TH>
+<TH>&nbsp;&nbsp;</TH>
+<TH ALIGN="LEFT">Actual data bytes</TH></TR>
+<TR><TD><CODE><U>0x00</U> 0x04 0x00 0x00 0x00 0x10 0x00 0x00</CODE></TD>
+<TD/><TD><CODE>0x04 0x00 0x00 0x00 0x10 0x00 0x00</CODE></TD></TR>
+<TR><TD><CODE><U>0x00</U> 0x00 0x0C 0x01 0x00 0x00 0x54 0x00</CODE></TD>
+<TD/><TD><CODE>0x00 0x0C 0x01 0x00 0x00 0x54 0x00</CODE></TD></TR>
+<TR><TD><CODE><U>0x01</U> 0x00 0x00 0x04 0x00 0x00 0x00
+0x<U><B>3</B></U>6</CODE></TD>
+<TD/><TD><CODE>0x00 0x00 0x04 0x00 0x00 0x00
+0x<U><B>B</B></U>6</CODE></TD></TR>
+<TR><TD><CODE><U>0x40</U> 0x<U><B>3</B></U>5 0x35 0x3F
+<S>0x00 0x00 0x00 0x00</S></CODE></TD>
+<TD/><TD><CODE>0x<U><B>B</B></U>5 0x35 0x3F</S></CODE></TD></TR>
+<TR><TH ALIGN="LEFT" COLSPAN="3">Legend</TH></TR>
+<TR><TD COLSPAN="3">
+<CODE><U>0x00</U></CODE> - Byte containing the high bits
+of the data bytes<BR/>
+<CODE>0x04</CODE> - Data byte in the range 0...0x7F<BR/>
+<CODE>0x<U><B>B</B></U>6</CODE> - Data byte in the range 0x80...0xFF<BR/>
+<CODE><S>0x00</S></CODE> - Padding byte used to pad the number
+of data bytes to a multiple of 7<BR/>
+</TD></TR>
+</TABLE><BR/>
+
+Meaning of the data bytes:<BR/>
+<TABLE>
+<TR><TH ALIGN="LEFT">Data bytes</TH>
+<TH>&nbsp;&nbsp;</TH>
+<TH ALIGN="LEFT">Meaning</TH></TR>
+<TR><TD><CODE>0x04 0x00 0x00 0x00</CODE></TD>
+<TD/><TD>Type of the packet: 4</TD></TR>
+<TR><TD><CODE>0x10 0x00 0x00 0x00</CODE></TD>
+<TD/><TD>16 bytes following</TD></TR>
+<TR><TD><CODE>0x0C 0x01 0x00 ... 0x3F</CODE></TD>
+<TD/><TD>Actual data</TD></TR>
+</TABLE>
+
+<!-- -------------- -->
+<HR/>
+<A name="Startup2" />
+<H3>Start-up, part 2</H3>
+When the amplifier is switched on, it does not send any MIDI
+messages (with exception of the "active sensing" message and
+responses to messages sent to the amplifier) and it only seems
+to accept four MIDI messages:<BR/>
+<UL>
+<LI>Standardized manufacturer-independent messages (0xF0 0x7E
+... - see <A HREF="#LayerI">above</A> - especially "query
+device type")</LI>
+<LI>The "query firmware version" command for "pp"=0</LI>
+<LI>The "read symbol table" command</LI>
+<LI>The "start MIDI" command</LI>
+</UL>
+The "query firmware version" has the following form:<BR/>
+
+<TABLE>
+<TR><TD><CODE>0x01 0x00 0x00 0x00&nbsp;&nbsp;</CODE></TD>
+<TD>Command: 1 = Query firmware version</TD></TR>
+<TR><TD><CODE>0x00 0x00 0x00 0x00</CODE></TD>
+<TD>No more bytes following</TD></TR>
+</TABLE><BR/>
+(Assuming a counter value of 0, the whole MIDI message looks
+like this: <CODE>0xF0 0x00 0x01 0x0C 0x24 0x00 0x4D 0x00 0x00
+0x00 0x00 0x07 0x00 <U>0x01 0x00 0x00 0x00 0x00 0x00 0x00</U>
+0x00 <U>0x00</U> 0x00 0x00 0x00 0x00 0x00 0x00 0xF7</CODE>)
+<BR/><BR/>
+This command is supported by both "pp"=0 and "pp"=1; the app
+first sends this command to "pp"=0 and later it sends the
+command to "pp"=1. For this reason it is assumed that it is
+possible that "pp"=0 and "pp"=1 messages are processed by
+different CPUs that may have different firmware versions.
+<BR/><BR/>
+
+The response from the amplifier looks like this:<BR/>
+<TABLE>
+<TR><TD><CODE>0x01 0x00 0x00 0x00&nbsp;&nbsp;</CODE></TD>
+<TD>Type: 1 = Response</TD></TR>
+<TR><TD><CODE>0x04 0x00 0x00 0x00</CODE></TD>
+<TD>4 bytes following</TD></TR>
+<TR><TD><CODE>ll pp ii aa</CODE></TD>
+<TD>Version of the firmware: a.i.pl<BR/>
+a, i and p are BCD coded; l is an ASCII letter.<BR/>
+Example: a=1, i=0x44, p=0, l=0x61 means: 1.44.0a<BR/>
+The version number should be identical to the version
+number from the response of the "query device type"
+message</TD></TR>
+</TABLE><BR/>
+
+Because the app may have been connected before (and events
+are already active), messages from the amplifier with a
+type unequal to 1 (events) should be ignored; messages
+from the amplifier with "pp" unequal to 1 should also be
+ignored.<BR/><BR/>
+
+The app has a copy of the "symbol table" of some firmware
+versions; if it does not have a copy of the symbol table,
+it probably reads the "symbol table" from the amplifier.
+The corresponding command looks like this:<BR/>
+
+<TABLE>
+<TR><TD><CODE>0x03 0x00 0x00 0x00&nbsp;&nbsp;</CODE></TD>
+<TD>Command: 3 = Read the symbol table</TD></TR>
+<TR><TD><CODE>0x00 0x00 0x00 0x00</CODE></TD>
+<TD>No more bytes following</TD></TR>
+</TABLE><BR/>
+
+The document of the "pedal board" project only mentions
+"pp"=0 for this command but on my THR-10-II, "pp"=1 also
+supports this command.<BR/><BR/>
+
+The response from the amplifier looks like this:<BR/>
+<TABLE>
+<TR><TD><CODE>0x01 0x00 0x00 0x00&nbsp;&nbsp;</CODE></TD>
+<TD>Type: 1 = Response</TD></TR>
+<TR><TD><CODE>xx xx 0x00 0x00</CODE></TD>
+<TD>Length of the symbol table</TD></TR>
+<TR><TD><CODE>xx xx ... xx</CODE></TD>
+<TD>The symbol table</TD></TR>
+</TABLE><BR/>
+
+(As <U>always</U>, it must also be assumed that the amplifier
+may send one or more events - this means packets not
+starting with 0x01 0x00 0x00 0x00 - before it sends
+the response.)<BR/><BR/>
+
+Since the length of the symbol table is more than 256
+bytes (it is about 8 kilobytes), this packet is split into
+multiple fragments by the amplifier.<BR/><BR/>
+
+Then the app sends a two-packet command to the amplifier
+to un-lock and start the MIDI communication:<BR/><BR/>
+
+<TABLE>
+<TR><TD COLSPAN=2>First packet sent</TD></TR>
+<TR><TD><CODE>0x04 0x00 0x00 0x00&nbsp;&nbsp;</CODE></TD>
+<TD>Command: 4 = Start MIDI (if "pp"=0)</TD></TR>
+<TR><TD><CODE>0x04 0x00 0x00 0x00</CODE></TD>
+<TD>4 bytes following (in the next packet)</TD></TR>
+<TR><TD COLSPAN=2>Second packet sent</TD></TR>
+<TR><TD><CODE>xx xx ... xx</CODE></TD>
+<TD>CRC-32 of the symbol table<BR/>
+Little-endian<BR/>
+The "standard" CRC-32 algorithm is used</TD></TR>
+</TABLE><BR/>
+
+The response from the amplifier looks like this:<BR/>
+<TABLE>
+<TR><TD><CODE>0x01 0x00 0x00 0x00&nbsp;&nbsp;</CODE></TD>
+<TD>Type: 1 = Response</TD></TR>
+<TR><TD><CODE>0x04 0x00 0x00 0x00</CODE></TD>
+<TD>4 bytes following</TD></TR>
+<TR><TD><CODE>xx xx xx xx</CODE></TD>
+<TD>0 = Success<BR/>
+Other value = Failure</TD></TR>
+</TABLE><BR/>
+
+On success, other commands can be sent to the amplifier and the
+amplifier will sent event messages when some event is happening
+in the amplifier.<BR/>
+
+<!-- -------------- -->
+<HR/>
+<A NAME="SymbolTable" />
+<H2>The symbol table</H2>
+To access certain settings, 32-bit integer values are used. However,
+a certain setting may use different 32-bit values in different
+firmware versions. The symbol table is used to translate name-based
+settings (e.g. "GuitarVolume") to an integer value.<BR/><BR/>
+
+The symbol table has the following form:
+<TABLE BORDER="1">
+<TR><TD>4 bytes</TD><TD COLSPAN="2">Number of symbols (32-bit little endian)</TD></TR>
+<TR><TD>4 bytes</TD><TD COLSPAN="2">Length of the symbol table<BR/>
+Note: These 4 bytes are the 13th...16th byte in the response to
+the "read symbol table" command. Because the 5th...8th byte are
+also the length of the symbol table, the 5th...8th and the
+13th...16th bytes should contain the same value.</TD></TR>
+<TR><TD ROWSPAN="3">12 bytes per Symbol</TD>
+<TD>4 bytes</TD><TD>Offset in the string table</TD></TR>
+<TD>4 bytes</TD><TD>CRC32 of the symbol name</TD></TR>
+<TD>4 bytes</TD><TD>Length of the symbol name<BR/>
+Not including the terminating NUL</TD></TR>
+<TR><TD>n bytes</TD><TD COLSPAN="2">String table<BR/>
+Just a list of NUL-terminated strings</TD></TR>
+</TABLE><BR />
+
+The integer value 0 corresponds to the first entry in the symbol table, the
+value 1 to the second one and so on.<BR/><BR/>
+
+Example: The data bytes 0x23 0x01 0x00 0x00 representing some symbol
+name are sent. The symbol name can be found out the following way:<BR/>
+<UL>
+<LI>This value is 0x123 (little-endian).</LI>
+<LI>Go to offset (8 + 12 * 0x123) in the symbol table.</LI>
+<LI>The 4 bytes found there are the offset into the name table
+(as little-endian 32-bit number) (= "off").</LI>
+<LI>Go to offset (16 + 12 * 0x123) in the symbol table.</LI>
+<LI>The 4 bytes found there are the length of the name.</LI>
+<LI>If the symbol table contains N symbols, go to the offset "off" in
+the string table, which is offset (8 + 12 * N + "off") in the symbol
+table.</LI>
+<LI>The name of the symbol starts there.</LI>
+</UL>
+
+<!-- -------------- -->
+<HR/>
+<A NAME="SettingTypes" />
+<H2>Types of settings</H2>
+There are four kinds of settings:
+<UL>
+<LI>Global settings<BR/>
+These settings are not stored in the user memory (the 5 buttons
+that allow you to store the current settings of the amplifier).
+An example for such settings is the main volume.</LI>
+<LI>System settings<BR/>
+These settings are typically not changed by the user (or the
+user changes them only once) and they are also not stored in
+the user memory. An example is the state of the "front LED"
+(which simulates the glowing filament of two tubes).</LI>
+<LI>Group parameters<BR/>
+The parameters that can be stored in the user memory is
+organized in groups. One example for such a group would
+be "amplifier settings" which contains the parameters
+like "Bass", "Treble" and "Gain".</LI>
+<LI>The current group setting<BR/>
+Each group can have a current setting. An example would be
+the "echo" group that can have the setting "Tape" or
+"Digital delay". The parameters available in some group
+seem to depend on the current setting.</LI>
+</UL>
+
+<!-- -------------- -->
+<HR/>
+<A NAME="DumpingSettings" />
+<H2>Reading and restoring the current settings</H2>
+<H3>Reading the current settings</H3>
+
+The list of all current settings that can be stored in the
+user memory (this means: "current group settings" and
+"group parameters" but not "system settings" and not
+"global settings") can be read from the amplifier by sending
+the following command to "pp"=1:<BR/>
+<TABLE>
+<TR><TD><CODE>0x0C 0x00 0x00 0x00&nbsp;&nbsp;</CODE></TD>
+<TD>Command: 12 = Read settings<BR/>
+(For "pp"=0, 12 has a different meaning!)</TD></TR>
+<TR><TD><CODE>0x04 0x00 0x00 0x00</CODE></TD>
+<TD>4 bytes following</TD></TR>
+<TR><TD><CODE>0xFF 0xFF 0xFF 0xFF</CODE></TD>
+<TD>Current settings<BR/>
+Accoding to the "pedalboard" PDF, values 0...4 (this means:
+0x0n 0x00 0x00 0x00) seem to be the settings stored in
+user memory #(n+1) instead of the current settings.
+</TD></TR>
+</TABLE><BR/>
+
+The amplifier responds (on "pp"=1):</BR>
+<TABLE>
+<TR><TD><CODE>0x01 0x00 0x00 0x00&nbsp;&nbsp;</CODE></TD>
+<TD>Type: 1 = Response</TD></TR>
+<TR><TD><CODE>xx xx xx xx</CODE></TD>
+<TD>Number of bytes following:<BR/>
+Length of the settings plus 16</TD></TR>
+<TR><TD><CODE>0x00 0x00 0x00 0x00<BR/>
+0x00 0x00 0x00 0x00<BR/>
+0x01 0x00 0x00 0x00<BR/>
+0x00 0x00 0x00 0x00</CODE></TD>
+<TD>16 bytes of unknown meaning</TD></TR>
+<TR><TD><CODE>xx xx xx xx</CODE></TD>
+<TD>The (actual) settings</TD></TR>
+</TABLE><BR/>
+
+Because the settings are much longer than 256 bytes, this
+packet is split into multiple fragments.<BR/><BR/>
+
+<A NAME="RestoringSettings" />
+<H3>Restoring the current settings</H3>
+
+According to the "pedalboard" PDF, the user memories
+#1...#5 can be overwritten by sending the following
+two packets to "pp"=1.</BR>
+
+<TABLE>
+<TR><TD COLSPAN=2>First packet sent</TD></TR>
+<TR><TD><CODE>0x0D 0x00 0x00 0x00&nbsp;&nbsp;</CODE></TD>
+<TD>Command: 13 = Write to user memory (if "pp"=1)<BR/>
+(For "pp"=0, 13 means: Query system setting!)</TD></TR>
+<TR><TD><CODE>xx xx xx xx</CODE></TD>
+<TD>Number of bytes following<BR/>
+This is the length of the actual settings plus 20.</TD></TR>
+<TR><TD><CODE>0x0n 0x00 0x00 0x00</CODE></TD>
+<TD>User memory n=0...4<BR/>
+User memory #(n+1) is overwritten.</TD></TR>
+<TR><TD><CODE>xx xx xx xx</CODE></TD>
+<TD>Number of data bytes following<BR/>
+This is the length of the actual settings plus 12.</TD></TR>
+<TR><TD><CODE>0x00 0x00 0x00 0x00<BR/>
+0x01 0x00 0x00 0x00<BR/>
+0x00 0x00 0x00 0x00</CODE></TD>
+<TD>12 bytes of unknown meaning</TD></TR>
+<TD COLSPAN="2">The data of the second packet are
+the (actual) settings.<BR/>
+No command word, no length word in the second packet.</TD></TR>
+</TABLE><BR/>
+Because the second packet is longer than 256 bytes, it must
+be split into multiple fragments.<BR/><BR/>
+
+The response is not documented in the PDF, but I assume that
+the response has the same form as for the "Start MIDI"
+message: The type word (type=1), the length word
+(length=4) and a status word which is 0x00 0x00 0x00 0x00
+on success and which has any other value on failure. However,
+I assume that "pp"=1 in the response.<BR/>
+
+<A NAME="SelectMemory" />
+<H3>Select a user memory</H3>
+A user memory can be selecting by sending the following
+command to "pp"=1. This command has the same effect as
+pressing one of the 5 user memory buttons on the amplifier:<BR/>
+<TABLE>
+<TR><TD><CODE>0x0E 0x00 0x00 0x00&nbsp;&nbsp;</CODE></TD>
+<TD>Command: 14 = Select user button (if "pp"=1)<BR/>
+(For "pp"=0, 14 means: Change system setting!)</TD></TR>
+<TR><TD><CODE>0x04 0x00 0x00 0x00</CODE></TD>
+<TD>Number of bytes following<BR/>
+This is the length of the actual settings plus 20.</TD></TR>
+<TR><TD><CODE>0x0n 0x00 0x00 0x00</CODE></TD>
+<TD>User memory n=0...4 to select<BR/>
+This corresponds to the button #(n+1).</TD></TR>
+</TABLE><BR/>
+
+The response is the same form as for the "Start MIDI"
+message: The type word (type=1), the length word
+(length=4) and a status word which is 0x00 0x00 0x00 0x00
+on success and which has any other value on failure. However,
+"pp"=1 in the response.<BR/>
+
+<A NAME="SettingsFormat" />
+<H3>Form of the current settings</H3>
+The "actual" settings used by the previous two commands
+have the following form:<BR/><BR/>
+
+The settings are made of entries of different length that
+have the following form:<BR/>
+<UL>
+<LI>A 32-bit "index" word which is "negative" (the high bit
+is set) for entries describing the file structure (such as
+"begin of the metadata"). For entries in the "settings
+section" of the data it is an index into the symbol table.
+In the meta-data section, the index has another meaning.</LI>
+<LI>A 16-bit word describing the type of the entry</LI>
+<LI>Some data that depends on the type (the previous 16 bits)</LI>
+</UL>
+
+The following 16-bit words have been observed:<BR/>
+<UL>
+<LI>0x00 0x00<BR/>
+No data (or: data length = 0 bytes)<BR/>
+In the case of a "negative index word", this entry marks the
+end of a section or a "group".</BR>
+The entry has never been seen with a "non-negative" "index word".</LI>
+<LI>0x01 0x00<BR/>
+Boolean value<BR/>
+The data is 4 bytes long: 0x0n 0x00 0x00 0x00 while "n" is
+0 for "false" and 1 for "true".</LI>
+<LI>0x02 0x00<BR/>
+Integer value<BR/>
+The data is 4 bytes long: A little-endian 32-bit value.<BR/>
+In the case of a "negative index word", this entry (or two entries?)
+marks the start of a file section: If the data is 0x50525350, it is
+the start of the meta-data section; if it is 0x47545254, it
+is the start of the settings section. At the start of a "group",
+this entry contains the number of parameters (see below).</LI>
+<LI>0x03 0x00<BR/>
+Floating-point value<BR/>
+The data is 4 bytes long: A little-endian 32-bit
+IEEE floating-point value.</LI>
+<LI>0x04 0x00<BR/>
+String/binary data<BR/>
+The data starts with a little-endian 32-bit value which
+is the length of the data in bytes, not including this
+32-bit value. Then the actual value follows. The only known
+entry of this type is the "patch name" in the meta-data
+section; the actual data is a NUL-terminated string in
+this case.<BR/>
+Example: 0x04 0x00 0x00 0x00 0x41 0x42 0x43 0x00 means: "ABC"</LI>
+<LI>0x07 0x00<BR/>
+Start of a "group"<BR/>
+In the case of a "negative index word", two entries of
+this type mark the start of a "group":<BR/>
+In both entries, the data is a 4-byte index into the
+symbol table (little-endian).<BR/>
+The first entry is the (symbol describing the) name of
+the group.<BR/>
+The second entry is the (symbol describing the) "current
+setting" of this group (or simply the same value as for
+the first entry if this group does not have a "current
+setting").<BR/>
+These two entries are typically followed by an "integer"
+value (type 0x02 0x00 with a "negative" "index-word")
+describing the number of parameters (types 1, 2 and 3)
+in this group (not including parameters in nested groups).<BR/>
+The entry has never been seen with a "non-negative"
+"index word".</LI>
+</UL><BR/>
+
+The overall data structure of the settings looks like this:<BR/>
+<TABLE BORDER="1">
+<TR><TD COLSPAN="2"><CODE><I>0x00 0x00 0x00 0x80  0x02
+0x00  0x02 0x00 0x00 0x00<BR/>
+0x01 0x00 0x00 0x80</I>  <B>0x02 0x00  0x50
+0x53 0x52 0x50</B>&nbsp;&nbsp;</CODE></TD>
+<TD>Start of the meta-data section</TD></TR>
+<TR><TD WIDTH="50" />
+<TD COLSPAN="2">On my THR-10-II, the meta-data contains 4 entries:<BR/>
+&bull; "index"=0: The patch name (string)<BR/>
+&bull; "index"=1: The "tnid" value (?) (integer)<BR/>
+&bull; "index"=2: Unknown integer value<BR/>
+&bull; "index"=3: Tempo in bpm (?) (float)</TD></TR>
+<TR><TD COLSPAN="2"><CODE><I>0x02 0x00 0x00 0x80</I>  <B>0x00
+0x00</B></TD><TD COLSPAN="2">End of the meta-data section</TD></TR>
+<TR><TD COLSPAN="2"><CODE><I>0x00 0x00 0x00 0x80  0x02
+0x00  0x01 0x00 0x00 0x00<BR/>
+0x01 0x00 0x00 0x80</I>  <B>0x02 0x00  0x54
+0x52 0x54 0x47</B>&nbsp;&nbsp;</CODE></TD>
+<TD>Start of the settings section</TD></TR>
+<TR><TD WIDTH="50" />
+<TD COLSPAN="2">
+&bull; Group<BR/>
+&bull; Group<BR/>
+&bull; Group<BR/>
+&bull; ...</TD></TR>
+<TR><TD COLSPAN="2"><CODE><I>0x02 0x00 0x00 0x80</I>  <B>0x00
+0x00</B></TD><TD COLSPAN="2">End of the settings section</TD></TR>
+</TABLE><BR/>
+
+As already mentioned, it is not known if the infomration in this
+document is correct because it is only based on observing the
+data on the MIDI connection. Personally, I would assume that
+the bytes written in <I>italic</I> in the table can have different
+values (in different firmware versions) and that the start of a
+section (data, meta-data) is not necessarily marked by exactly
+two entries of the type "0x02 0x00".<BR/><BR/>
+
+A "group" looks like this:<BR/>
+<TABLE BORDER="1">
+<TR><TD COLSPAN="2"><CODE><I>0x03 0x00 0x00 0x80</I>  <B>0x07
+0x00 ss ss ss ss</B>&nbsp;&nbsp;</CODE></TD>
+<TD>Start of a group; "s" = group name (symbol table index)</TD></TR>
+<TR><TD COLSPAN="2"><CODE><I>0x05 0x00 0x00 0x80</I>  <B>0x07
+0x00 ss ss ss ss</B></CODE></TD>
+<TD>"s" = current setting (symbol table index)</TD></TR>
+<TR><TD COLSPAN="2"><CODE><I>0x06 0x00 0x00 0x80</I>  <B>0x02
+0x00 nn nn nn nn</B></CODE></TD>
+<TD>"n" = number of parameters in this group<BR/>
+(Not including parameters in nested groups.)</TD></TR>
+<TR><TD WIDTH="50" />
+<TD COLSPAN="2">&bull; Parameter (entry of type 1, 2 or 3)<BR/>
+&bull; Parameter<BR/>
+&bull; Parameter<BR/>
+&bull; ...<BR/>
+&bull; Nested group<BR/>
+&bull; Nested group<BR/>
+&bull; ...<BR/>
+(The nested groups - if any - seem always to occur after the
+parameters. However, this is not sure.)</TD></TR>
+<TR><TD COLSPAN="2"><CODE><I>0x04 0x00 0x00 0x80</I>  <B>0x00
+0x00</B></TD><TD COLSPAN="2">End of the group</TD></TR>
+</TABLE><BR/>
+
+An example for a group from my amplifier: The "GuitarProc"
+group, which is the largest group on my THR-10-II:<BR/>
+<TABLE BORDER="1">
+<TR><TD COLSPAN="3"><CODE>0x03 0x00 0x00 0x80 0x07
+0x00 0x3C 0x01 0x00 0x00&nbsp;&nbsp;</CODE></TD>
+<TD>Start of the group "GuitarProc"<BR/>
+0x13C=316; the 317th symbol in the symbol table on my
+amplifier is "GuitarProc".</TD></TR>
+<TR>
+<TD WIDTH="50" ROWSPAN="20" />
+<TD COLSPAN="2"><CODE>0x05 0x00 0x00 0x80 0x07
+0x00 0x08 0x01 0x00 0x00&nbsp;&nbsp;</CODE></TD>
+<TD>The current setting of this "group" is "Y2GuitarFlow"<BR/>
+(0x108 is the symbol table index of "Y2GuitarFlow").</TD></TR>
+<TR><TD COLSPAN="2"><CODE>0x06 0x00 0x00 0x80 0x02
+0x00 0x13 0x00 0x00 0x00</CODE></TD>
+<TD>This group has 0x13=19 parameters.</TD></TR>
+<TR><TD COLSPAN="2"><CODE>0x17 0x01 0x00 0x00 0x03
+0x00 0x00 0x00 0x80 0x3F</CODE></TD>
+<TD>1st parameter: FX1MixState=1.0</BR>
+Note: According to the symbol table 0x117="FX1MixState"</TD></TR>
+<TR><TD COLSPAN="2"><CODE>0x18 0x01 0x00 0x00 0x01
+0x00 0x00 0x00 0x00 0x00</CODE></TD>
+<TD>2nd parameter: FX1EnableState=false</TD></TR>
+<TR><TD COLSPAN="2"><CODE>0x19 0x01 0x00 0x00 0x02
+0x00 0x00 0x00 0x00 0x00</CODE></TD>
+<TD>3rd parameter: FX1MixTypeState=0 (integer)</TD></TR>
+<TR><TD COLSPAN="3">... (15 more parameters follow) ...</TD>
+<TR><TD COLSPAN="2"><CODE>0x28 0x01 0x00 0x00 0x03
+0x00 0x84 0xB6 0x69 0x3D</CODE></TD>
+<TD>19th parameter: FX4WetSendState=0.057</TD></TR>
+<TR><TD COLSPAN="2"><CODE>0x03 0x00 0x00 0x80 0x07
+0x00 0x09 0x01 0x00 0x00&nbsp;&nbsp;</CODE></TD>
+<TD>Start of the nested group "FX1"</TD></TR>
+<TR>
+<TD WIDTH="50" ROWSPAN="4" />
+<TD><CODE>0x05 0x00 0x00 0x80 0x07
+0x00 0xBD 0x00 0x00 0x00&nbsp;&nbsp;</CODE></TD>
+<TD>The current setting of this "group" is "RedComp".</TD></TR>
+<TR><TD><CODE>0x06 0x00 0x00 0x80 0x02
+0x00 0x02 0x00 0x00 0x00</CODE></TD>
+<TD>This group has 2 parameters.</TD></TR>
+<TR><TD><CODE>0xBE 0x00 0x00 0x00 0x03
+0x00 0x00 0x00 0x80 0x3F</CODE></TD>
+<TD>1st parameter: SustainState=0.3</TD></TR>
+<TR><TD><CODE>0xBF 0x01 0x00 0x00 0x01
+0x00 0x00 0x00 0x00 0x00</CODE></TD>
+<TD>2nd parameter: LevelState=0.83</TD></TR>
+<TR><TD COLSPAN="2"><CODE>0x04 0x00 0x00 0x80 0x00
+<TD>End of the nested group.</TD></TR>
+<TR><TD COLSPAN="2"><CODE>0x03 0x00 0x00 0x80 0x07
+0x00 0x09 0x01 0x00 0x00&nbsp;&nbsp;</CODE></TD>
+<TD>Start of the nested group "Amp"</TD></TR>
+<TR>
+<TD WIDTH="50" ROWSPAN="4" />
+<TD><CODE>0x05 0x00 0x00 0x80 0x07
+0x00 0xB8 0x00 0x00 0x00&nbsp;&nbsp;</CODE></TD>
+<TD>The current setting of this "group" is "THR30_JKBass2".</TD></TR>
+<TR><TD><CODE>0x06 0x00 0x00 0x80 0x02
+0x00 0x05 0x00 0x00 0x00</CODE></TD>
+<TD>This group has 5 parameters.</TD></TR>
+<TR><TD><CODE>0x4F 0x00 0x00 0x00 0x03
+0x00 0xB6 0xB5 0x35 0x3F</CODE></TD>
+<TD>1st parameter: BassState=0.71</TD></TR>
+<TR><TD COLSPAN="2">... (4 more parameters follow) ...</TD></TR>
+<TR><TD COLSPAN="2"><CODE>0x04 0x00 0x00 0x80 0x00
+<TD>End of the nested group.</TD></TR>
+<TR><TD COLSPAN="3">... (more nested groups follow) ...</TD></TR>
+<TR><TD COLSPAN="3"><CODE>0x04 0x00 0x00 0x80 0x00
+0x00</CODE></TD>
+<TD>End of the group.</TD></TR>
+</TABLE><BR/>
+Note:<BR/>
+In the settings data and in the commands and events different
+parameter names (and therefore different symbol table indices)
+are used:<BR/>
+In the settings data (the structure described above), the
+symbols describing parameters have the name "<I>Xxx</I>State"
+(for example "FX1EnableState"), while in commands and events
+they only have the name "<I>Xxx</I>" (for example "FX1Enable").<BR/>
+
+<!-- -------------- -->
+<HR/>
+<A NAME="QueryCurrentGroup" />
+<H2>Accessing single settings</H2>
+<H3>Reading the "current group setting"</H3>
+
+The "current group setting" can be read using the following
+two-packet command to "pp"=0:<BR/>
+
+<TABLE>
+<TR><TD COLSPAN=2>First packet sent</TD></TR>
+<TR><TD><CODE>0x07 0x00 0x00 0x00&nbsp;&nbsp;</CODE></TD>
+<TD>Command: 7 = Query current group setting (if "pp"=0)<BR/>
+(For "pp"=1, 7 has a different meaning.)</TD></TR>
+<TR><TD><CODE>0x04 0x00 0x00 0x00</CODE></TD>
+<TD>Number of bytes following in the second packet.</TD></TR>
+<TR><TD COLSPAN=2>Second packet sent</TD></TR>
+<TR><TD><CODE>xx xx xx xx</CODE></TD>
+<TD>Symbol table index of the group name whose "current
+setting" shall be returned.<BR/>
+It does not matter if the group is nested in another
+group or not.</TD></TR>
+</TABLE><BR/>
+
+In the case of success, the amplifier answers with the
+following packet on "pp"=0:<BR/>
+
+<TABLE>
+<TR><TD><CODE>0x01 0x00 0x00 0x00&nbsp;&nbsp;</CODE></TD>
+<TD>Type: 1 = Response</TD></TR>
+<TR><TD><CODE>0x08 0x00 0x00 0x00</CODE></TD>
+<TD>8 bytes following</TD></TR>
+<TR><TD><CODE>0x00 0x00 0x00 0x00</CODE></TD>
+<TD>Success<BR/>
+In the case of an error, this value is unequal zero
+and the length of the message data is only 4 instead
+of 8 bytes.</TD></TR>
+<TR><TD><CODE>xx xx xx xx</CODE></TD>
+<TD>Symbol table index of the name of the "current
+setting" of the group</TD></TR>
+</TABLE><BR/>
+
+The app does not use this command; instead, it reads the
+settings once (command 12 to "pp"=1) and then listens to
+events that indicate setting changes.<BR/>
+
+
+<A NAME="SetCurrentGroup" />
+<H3>Setting the "current group setting"</H3>
+
+The "current group setting" can be changed using the following
+two-packet command to "pp"=0:<BR/>
+
+<TABLE>
+<TR><TD COLSPAN=2>First packet sent</TD></TR>
+<TR><TD><CODE>0x08 0x00 0x00 0x00&nbsp;&nbsp;</CODE></TD>
+<TD>Command: 8 = Setting the current group setting
+(if "pp"=0)<BR/>
+(For "pp"=1, 8 has a different meaning.)</TD></TR>
+<TR><TD><CODE>0x08 0x00 0x00 0x00</CODE></TD>
+<TD>Number of bytes following in the second packet.</TD></TR>
+<TR><TD COLSPAN=2>Second packet sent</TD></TR>
+<TR><TD><CODE>xx xx xx xx</CODE></TD>
+<TD>Symbol table index of the group name whose "current
+setting" shall be changed</TD></TR>
+<TR><TD><CODE>xx xx xx xx</CODE></TD>
+<TD>Symbol table index of the name of the "current group
+settings" to be set</TD></TR>
+</TABLE><BR/>
+
+The answer is the same as for the "Start MIDI" command:<BR/>
+Type=1, Length=4, Data=0x00000000 in the case of success
+and non-zero in the case of failure.<BR/>
+
+
+<A NAME="QueryParameter" />
+<H3>Reading a parameter</H3>
+
+A parameter or a "global setting" can be read using the
+following two-packet command to "pp"=0:<BR/>
+
+<TABLE>
+<TR><TD COLSPAN=2>First packet sent</TD></TR>
+<TR><TD><CODE>0x09 0x00 0x00 0x00&nbsp;&nbsp;</CODE></TD>
+<TD>Command: 9 = Query a parameter value (if "pp"=0)<BR/>
+(For "pp"=1, 9 has a different meaning.)</TD></TR>
+<TR><TD><CODE>0x08 0x00 0x00 0x00</CODE></TD>
+<TD>Number of bytes following in the second packet.</TD></TR>
+<TR><TD COLSPAN=2>Second packet sent</TD></TR>
+<TR><TD><CODE>xx xx xx xx</CODE></TD>
+<TD>Symbol table index of the group (name) that contains
+the parameter.<BR/>
+A value of 0xFF 0xFF 0xFF 0xFF means: Query the value
+of a "global setting" (which is not related to a
+group).</TD></TR>
+<TR><TD><CODE>xx xx xx xx</CODE></TD>
+<TD>Symbol table index of the parameter (or "global setting")
+(name) to be returned</TD></TR>
+</TABLE><BR/>
+
+In the case of success, the amplifier answers with the
+following packet on "pp"=0:<BR/>
+
+<TABLE>
+<TR><TD><CODE>0x01 0x00 0x00 0x00&nbsp;&nbsp;</CODE></TD>
+<TD>Type: 1 = Response</TD></TR>
+<TR><TD><CODE>0x0C 0x00 0x00 0x00</CODE></TD>
+<TD>12 bytes following</TD></TR>
+<TR><TD><CODE>0x00 0x00 0x00 0x00</CODE></TD>
+<TD>Success<BR/>
+In the case of an error, this value is unequal zero
+and the length of the message data is only 4 instead
+of 12 bytes.</TD></TR>
+<TR><TD><CODE>0x0n 0x00 0x00 0x00</CODE></TD>
+<TD>Data type:<BR />
+2 = 32-bit little-endian integer (enumeration)<BR/>
+3 = Boolean (4 bytes)<BR/>
+4 = 32-bit little-endian IEEE floating point</TD></TR>
+<TR><TD><CODE>xx xx xx xx</CODE></TD>
+<TD>Data<BR />
+In the case of Boolean:<BR/>
+0x00 0x00 0x00 0x00 = false<BR/>
+0x01 0x00 0x00 0x00 = true</TD></TR>
+</TABLE><BR/>
+
+The app only uses this command for "global settings";
+for group parameters, it reads the settings once
+(command 12 to "pp"=1) and then listens to events that
+indicate setting changes.<BR/>
+
+
+<A NAME="SetParameter" />
+<H3>Setting a parameter</H3>
+
+A parameter or a "global setting" can be changed using
+the following two-packet command to "pp"=0:<BR/>
+
+<TABLE>
+<TR><TD COLSPAN=2>First packet sent</TD></TR>
+<TR><TD><CODE>0x0A 0x00 0x00 0x00&nbsp;&nbsp;</CODE></TD>
+<TD>Command: 10 = Change a parameter (if "pp"=0)<BR/>
+(For "pp"=1, 10 has a different meaning.)</TD></TR>
+<TR><TD><CODE>0x10 0x00 0x00 0x00</CODE></TD>
+<TD>Number of bytes following in the second packet.</TD></TR>
+<TR><TD COLSPAN=2>Second packet sent</TD></TR>
+<TR><TD><CODE>xx xx xx xx</CODE></TD>
+<TD>Symbol table index of the group containing the parameter
+to be changed;<BR/>
+0xFF 0xFF 0xFF 0xFF means: Change a "global setting".</TD></TR>
+<TR><TD><CODE>xx xx xx xx</CODE></TD>
+<TD>Symbol table index of the parameter name or of the name
+of the "global setting"</TD></TR>
+<TR><TD><CODE>xx xx xx xx</CODE></TD>
+<TD>Data type (see "<A HREF="#QueryParameter">Reading
+a parameter</A>")</TD></TR>
+<TR><TD><CODE>xx xx xx xx</CODE></TD>
+<TD>New value of the parameter (see
+"<A HREF="#QueryParameter">Reading a parameter</A>")</TD></TR>
+</TABLE><BR/>
+
+The answer is the same as for the "Start MIDI" command:<BR/>
+Type=1, Length=4, Data=0x00000000 in the case of success
+and non-zero in the case of failure.<BR/>
+
+<A NAME="QuerySystem" />
+<H3>Reading a system setting</H3>
+
+A "system setting" can be read using the
+following two-packet command to "pp"=0:<BR/>
+
+<TABLE>
+<TR><TD COLSPAN=2>First packet sent</TD></TR>
+<TR><TD><CODE>0x0D 0x00 0x00 0x00&nbsp;&nbsp;</CODE></TD>
+<TD>Command: 13 = Query a parameter value (if "pp"=0)<BR/>
+(For "pp"=1, 13 means: Send settings dump to
+amplifier.)</TD></TR>
+<TR><TD><CODE>0x04 0x00 0x00 0x00</CODE></TD>
+<TD>Number of bytes following in the second packet.</TD></TR>
+<TR><TD COLSPAN=2>Second packet sent</TD></TR>
+<TR><TD><CODE>0xNN 0x00 0x00 0x00</CODE></TD>
+<TD>Index of the system setting.<BR/>
+Note that "system settings" do not use symbol table indices
+nor symbol names but they are identified by fixed integers
+(for example: 2 = Front LED state) that do not have any
+symbol name.</TD></TR>
+</TABLE><BR/>
+
+The response has the same form as the response to a
+"<A HREF="#QueryParameter" />Reading a parameter</A>"
+command.<BR/>
+
+
+<A NAME="SetSystem" />
+<H3>Setting a system setting</H3>
+
+A "system setting" can be changed using the
+following two-packet command to "pp"=0:<BR/>
+
+<TABLE>
+<TR><TD COLSPAN=2>First packet sent</TD></TR>
+<TR><TD><CODE>0x0E 0x00 0x00 0x00&nbsp;&nbsp;</CODE></TD>
+<TD>Command: 14 = Query a parameter value (if "pp"=0)<BR/>
+(For "pp"=1, 14 means: Change user memory.)</TD></TR>
+<TR><TD><CODE>0x0C 0x00 0x00 0x00</CODE></TD>
+<TD>Number of bytes following in the second packet.</TD></TR>
+<TR><TD COLSPAN=2>Second packet sent</TD></TR>
+<TR><TD><CODE>0xNN 0x00 0x00 0x00</CODE></TD>
+<TD>Index of the system setting.</TD></TR>
+<TR><TD><CODE>0x0n 0x00 0x00 0x00</CODE></TD>
+<TD>Data type (see "<A HREF="#QueryParameter">Reading
+a parameter</A>")</TD></TR>
+<TR><TD><CODE>xx xx xx xx</CODE></TD>
+<TD>New value</TD></TR>
+</TABLE><BR/>
+
+The response has the same form as for the "Start MIDI" or
+"Setting a parameter" command: Type=1, Length=4, Data=0
+on succes.<BR/>
+
+
+<A NAME="CheckChanged" />
+<H3>Checking if the settings have changed</H3>
+
+The following command can be sent to "pp"=0 to check if
+the settings (parameters) still match the data in the
+user memory (or even only a factory preset that can be
+put into the user memory?):<BR/>
+
+<TABLE>
+<TR><TD><CODE>0x0F 0x00 0x00 0x00&nbsp;&nbsp;</CODE></TD>
+<TD>Command: 15 = Check if the values have changed (if "pp"=0)<BR/>
+(For "pp"=1, 15 has a different meaning.)</TD></TR>
+<TR><TD><CODE>0x00 0x00 0x00 0x00</CODE></TD>
+<TD>No bytes are following</TD></TR>
+</TABLE><BR/>
+
+The response looks like this:<BR/>
+
+<TABLE>
+<TR><TD><CODE>0x01 0x00 0x00 0x00&nbsp;&nbsp;</CODE></TD>
+<TD>Type: 1 = Response</TD></TR>
+<TR><TD><CODE>0x01 0x00 0x00 0x00&nbsp;&nbsp;</CODE></TD>
+<TD>1 byte following</TD></TR>
+<TR><TD><CODE>0x0n</CODE></TD>
+<TD>n=0: Settings/parameters have not changed.<BR/>
+n=1: Settings/parameters have been changed.
+</TD></TR>
+</TABLE><BR/>
+
+
+<A NAME="TapButton" />
+<H3>Sending the "tap" button time</H3>
+
+When the "tap" button is operated in the app, the app
+sends the following 2-packet command to the amplifier:<BR/>
+
+<TABLE>
+<TR><TD COLSPAN="2">First packet sent</TD></TR>
+<TR><TD><CODE>0x0C 0x00 0x00 0x00&nbsp;&nbsp;</CODE></TD>
+<TD>Command: 12 = Unknown (Misc. command?) (if "pp"=0)<BR/>
+(For "pp"=1, 12 means: Read user settings.)</TD></TR>
+<TR><TD><CODE>0x0C 0x00 0x00 0x00</CODE></TD>
+<TD>12 bytes are following in next packet</TD></TR>
+<TR><TD COLSPAN="2">Second packet sent</TD></TR>
+<TR><TD><CODE>0x03 0x00 0x00 0x00</CODE></TD>
+<TD>Unknown (Maybe: "Tap button"?)</TD></TR>
+<TR><TD><CODE>0x02 0x00 0x00 0x00</CODE></TD>
+<TD>Unknown (Maybe: "Integer value"?)</TD></TR>
+<TR><TD><CODE>xx xx xx xx</CODE></TD>
+<TD>Time (in ms?) as 32-bit little-endian integer<BR/>
+Please note that the corresponding "parameter" is a
+floating-point value measured seconds (?).</TD></TR>
+</TABLE><BR/>
+
+The amplifier sends the same response as for a regular
+<A HREF="#SetParameter">"setting a parameter"</A> command,
+but it also sends a <A HREF="#ParamChangeEvt">"Parameter
+change"</A> event.<BR/>
+
+
+<!-- -------------- -->
+<HR/>
+<A NAME="ParamChangeEvt" />
+<H2>Events</H2>
+<H3>Parameter change</H3>
+
+The amplifier sends a "parameter change" event on "pp"=0
+whenever a parameter or a "global setting" has changed
+(e.g. if the user changes a setting on one of the
+potentiometers).<BR/>
+
+The event packet has the following form:<BR/>
+
+<TABLE>
+<TR><TD><CODE>0x04 0x00 0x00 0x00&nbsp;&nbsp;</CODE></TD>
+<TD>Type: 4 = Parameter change event</TD></TR>
+<TR><TD><CODE>0x10 0x00 0x00 0x00</CODE></TD>
+<TD>16 bytes are following</TD></TR>
+<TR><TD><CODE>xx xx xx xx</CODE></TD>
+<TD>Symbol table index of the (name of the) group that
+contains the parameter; 0xFF 0xFF 0xFF 0xFF if a
+"global setting" has changed.</TD></TR>
+<TR><TD><CODE>xx xx xx xx</CODE></TD>
+<TD>Symbol table index of the (name of the) parameter
+or "global setting" that has changed.</TD></TR>
+<TR><TD><CODE>0x0n 0x00 0x00 0x00</CODE></TD>
+<TD>Data type of the value<BR/>
+(see "<A HREF="#QueryParameter">Reading a
+parameter</A>")</TD></TR>
+<TR><TD><CODE>xx xx xx xx</CODE></TD>
+<TD>New value of the parameter/setting</TD></TR>
+</TABLE><BR/>
+
+<A NAME="CurrentGroupEvt" />
+<H3>"Current group setting" change</H3>
+
+The amplifier sends a "current group setting change"
+event on "pp"=0 whenever a "current group setting"
+has changed. This is normally the case when another
+value is selected with the "Amp" button.<BR/>
+
+The event packet has the following form:<BR/>
+
+<TABLE>
+<TR><TD><CODE>0x03 0x00 0x00 0x00&nbsp;&nbsp;</CODE></TD>
+<TD>Type: 3 = Current group setting change event</TD></TR>
+<TR><TD><CODE>0x08 0x00 0x00 0x00</CODE></TD>
+<TD>8 bytes are following</TD></TR>
+<TR><TD><CODE>xx xx xx xx</CODE></TD>
+<TD>Symbol table index of the (name of the) group whose
+"current group setting" has been changed.</TD></TR>
+<TR><TD><CODE>xx xx xx xx</CODE></TD>
+<TD>Symbol table index of the (name of the) new
+"current group setting".</TD></TR>
+</TABLE><BR/>
+
+This event typically comes with a lot of "parameter
+change" events because changing the "current group
+setting" normally also causes some parameters to
+be changed.<BR/>
+
+
+<A NAME="MemorySetEvt" />
+<H3>User memory change</H3>
+
+This event is sent on "pp"=0 when the user selects
+one of the 5 user memories using the corresponding
+button. It is also sent when certain "system settings"
+are read:</BR>
+
+<TABLE>
+<TR><TD><CODE>0x02 0x00 0x00 0x00&nbsp;&nbsp;</CODE></TD>
+<TD>Type: 2 = User memory changed</TD></TR>
+<TR><TD><CODE>0x10 0x00 0x00 0x00</CODE></TD>
+<TD>8 bytes are following</TD></TR>
+<TR><TD><CODE>0x02 0x00 0x00 0x00</CODE></TD>
+<TD>Unknown (Maybe: "Data type integer"?)</TD></TR>
+<TR><TD><CODE>0x0n 0x00 0x00 0x00</CODE></TD>
+<TD>User memory button pressed (0...4)<BR/>
+Button #(n+1) has been pressed.</TD></TR>
+<TR><TD><CODE>0x02 0x00 0x00 0x00</CODE></TD>
+<TD>Unknown (Maybe: "Data type integer"?)</TD></TR>
+<TR><TD><CODE>0x00 0x00 0x00 0x00</CODE></TD>
+<TD>Settings have not been changed (??)</TD></TR>
+</TABLE><BR/>
+
+If this event is sent after reading a "system setting"
+and a user memory is selected, the event looks the
+same way; however, if no user memory is selected, the
+event looks like this:
+
+<TABLE>
+<TR><TD><CODE>0x02 0x00 0x00 0x00&nbsp;&nbsp;</CODE></TD>
+<TD>Type: 2 = User memory changed</TD></TR>
+<TR><TD><CODE>0x10 0x00 0x00 0x00</CODE></TD>
+<TD>8 bytes are following</TD></TR>
+<TR><TD><CODE>0x02 0x00 0x00 0x00</CODE></TD>
+<TD>Unknown</TD></TR>
+<TR><TD><CODE>0xFF 0xFF 0xFF 0xFF</CODE></TD>
+<TD>No memory selected.</TD></TR>
+<TR><TD><CODE>0x02 0x00 0x00 0x00</CODE></TD>
+<TD>Unknown</TD></TR>
+<TR><TD><CODE>0x01 0x00 0x00 0x00</CODE></TD>
+<TD>Settings have been changed (??)</TD></TR>
+</TABLE><BR/>
+
+</BODY></HTML>
+
